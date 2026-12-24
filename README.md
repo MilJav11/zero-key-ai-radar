@@ -1,23 +1,67 @@
-# Zero-Key AI Radar (Executive Dashboard)
+# Zero-Key AI Radar
 
-A serverless, client-side intelligence dashboard designed for speed, privacy, and autonomous daily briefings. Hosted on the edge via Vercel. This architecture utilizes a "Zero-Key" philosophy, meaning it relies entirely on public APIs and keyless AI extraction engines without requiring user registration or backend infrastructure.
+[![CI](https://github.com/MilJav11/zero-key-ai-radar/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/MilJav11/zero-key-ai-radar/actions/workflows/ci.yml)
 
-## Core Architecture
-- **Frontend Engine:** HTML5, Tailwind CSS (via CDN), and Vanilla JavaScript (Handles asynchronous API data fetching directly in the browser).
-- **AI Extraction Engine:** [Jina AI Reader](https://jina.ai/reader/) (Converts target URLs into clean Markdown).
-- **Persistent Storage:** Browser-native `localStorage` (Zero external database dependency).
-- **Hosting / CI/CD:** Deployed on **Vercel** with automatic continuous deployment linked to the `main` GitHub branch.
+A one-page dashboard of AI news and new GitHub repositories. It is a static site: no server, no accounts, no API keys. Your browser calls the public APIs directly.
 
-## Key Features
-1. **AI Radar:** Real-time tech news aggregation directly from the Hacker News API.
-2. **GitHub Trends:** Dynamic 7-day rolling window identifying top-trending open-source repositories.
-3. **Live AI Scraper:** Interactive UI element allowing real-time, on-demand data extraction from any URL using Jina AI, bypassing standard bot protections.
-4. **Persistent Vault:** Save, tag, and permanently store crucial links locally within the browser instance.
+**Live:** https://zero-key-ai-radar.vercel.app
 
-## Deployment & Usage
-The application is fully hosted and autonomous. Simply visit the Vercel deployment URL to access the live dashboard. The JavaScript engine fetches the latest intelligence in real-time upon page load.
+![Screenshot of the dashboard](docs/screenshot.png)
 
-*(Note: The legacy `Refresh_My_Day.ps1` script is kept in the repository for archival purposes and local generation testing, but is no longer required for the primary web app).*
+## What it does
 
----
-*Built for the Agent-First Development Era.*
+- **AI Radar:** 5 Hacker News stories about AI and LLMs from the last 7 days, ordered by score. It uses the [HN Algolia search API](https://hn.algolia.com/api), keeps only titles with words such as "AI", "LLM" or "OpenAI", and removes duplicates.
+- **GitHub Trends:** the 5 most starred repositories created in the last 7 days.
+- **Persistent Vault:** save links from either list. They are kept in your browser's `localStorage`.
+- **Page Reader (Jina):** converts a web page to plain text using [Jina Reader](https://jina.ai/reader/). It does no AI analysis. The URL you enter is sent to Jina.
+
+The footer shows the state of each source: OK, empty, rate limited or error.
+
+## Run it locally
+
+There is no build step. Serve the folder with any static server:
+
+```bash
+python3 -m http.server 8000
+```
+
+Then open http://localhost:8000.
+
+## Test
+
+You need Node.js 24 and Python 3.
+
+```bash
+npm ci
+```
+
+```bash
+npx playwright install chromium
+```
+
+```bash
+npm test
+```
+
+```bash
+npm run typecheck
+```
+
+The tests use Playwright. Every network call is mocked, including the Tailwind CDN, so they need no internet connection and no keys. A request that is not mocked fails the test.
+
+## Security
+
+An earlier version inserted data from GitHub, Hacker News and the Vault into the page as HTML, so a crafted description or title could run scripts in your browser (XSS). All such data is now inserted as text, links must be `http` or `https`, and regression tests in [`tests/xss.spec.ts`](tests/xss.spec.ts) cover it.
+
+## Limitations
+
+- **Rate limits.** Without keys, every source limits how often you can call it. GitHub allows 10 searches per minute per IP address; after that the page says so and you have to wait.
+- **Tailwind comes from a CDN.** If the CDN is unreachable, the page loads without styling.
+- **The Vault lives only in this browser.** It is not synced or backed up, and clearing site data deletes it.
+- **The AI filter reads titles only.** It can miss AI stories that use other words and can include unrelated ones, such as a person named Claude.
+- **GitHub Trends is not GitHub's Trending page.** It only looks at repositories created in the last 7 days.
+- **Page Reader shows the first 2,500 characters** and depends on Jina being able to read the page.
+
+## License
+
+[MIT](LICENSE)
