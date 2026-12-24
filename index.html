@@ -22,6 +22,7 @@
         <!-- AI Radar (Hacker News) -->
         <div class="bg-[#111111] border border-gray-800 p-6 rounded-xl shadow-lg">
             <h2 class="text-lg font-bold mb-4 text-white uppercase tracking-wider">AI Radar</h2>
+            <p class="text-xs text-gray-500 mb-3">AI and LLM stories from Hacker News, last 7 days, by score</p>
             <ul id="hn-list"><li class="animate-pulse text-gray-700 text-sm">Fetching radar data...</li></ul>
         </div>
         <!-- GitHub Trends -->
@@ -170,23 +171,56 @@ function initClock() {
 }
 
 // ==================== HACKER NEWS FETCH ====================
+const ITEMS_PER_LIST = 5;
+const AI_TERMS = ['AI', 'LLM', 'LLMs', 'GPT', 'ChatGPT', 'OpenAI', 'Anthropic', 'Claude', 'Gemini', 'DeepSeek', 'Mistral'];
+// Algolia matches loosely, so titles are filtered again on whole words.
+const AI_TITLE = new RegExp(`\\b(?:${AI_TERMS.join('|')}|GPT\\d+|A\\.I)\\b`, 'i');
+
+function hackerNewsSearchUrl() {
+  const weekAgo = Math.floor(Date.now() / 1000) - 7 * 24 * 60 * 60;
+  return 'https://hn.algolia.com/api/v1/search?' + new URLSearchParams({
+    query: AI_TERMS.join(' '),
+    optionalWords: AI_TERMS.join(' '),
+    tags: 'story',
+    numericFilters: `created_at_i>${weekAgo}`,
+    restrictSearchableAttributes: 'title',
+    queryType: 'prefixNone',
+    typoTolerance: 'false',
+    hitsPerPage: '100',
+  });
+}
+
+// Two hits are the same story if they share a link or a title.
+function dedupeKeys(title, url) {
+  const link = new URL(url);
+  return [
+    'url:' + link.hostname.replace(/^www\./, '') + link.pathname.replace(/\/+$/, '') + link.search,
+    'title:' + title.toLowerCase().replace(/\s+/g, ' ').trim(),
+  ];
+}
+
+function pickStories(hits) {
+  const seen = new Set();
+  const stories = [];
+  for (const hit of [...hits].sort((x, y) => (Number(y.points) || 0) - (Number(x.points) || 0))) {
+    const title = String(hit.title || '');
+    if (!AI_TITLE.test(title)) continue;
+    const url = safeUrl(hit.url) || `https://news.ycombinator.com/item?id=${encodeURIComponent(hit.objectID)}`;
+    const keys = dedupeKeys(title, url);
+    if (keys.some(key => seen.has(key))) continue;
+    keys.forEach(key => seen.add(key));
+    stories.push({ title, url, source: 'HN', detail: `Score: ${hit.points}` });
+    if (stories.length === ITEMS_PER_LIST) break;
+  }
+  return stories;
+}
+
 async function fetchHackerNews() {
   const list = document.getElementById('hn-list');
   try {
-    const res = await fetch('https://hacker-news.firebaseio.com/v0/topstories.json');
-    const ids = await res.json();
-    const top3 = ids.slice(0, 3);
-
-    const stories = await Promise.all(
-      top3.map(id => fetch(`https://hacker-news.firebaseio.com/v0/item/${id}.json`).then(r => r.json()))
-    );
-
-    list.replaceChildren(...stories.map(story => feedItem({
-      title: String(story.title),
-      url: safeUrl(story.url) || `https://news.ycombinator.com/item?id=${encodeURIComponent(story.id)}`,
-      source: 'HN',
-      detail: `Score: ${story.score}`,
-    })));
+    const res = await fetch(hackerNewsSearchUrl());
+    const data = await res.json();
+    list.replaceChildren(...pickStories(data.hits).map(feedItem));
   } catch (err) {
     list.innerHTML = '<li class="text-red-500 text-sm">Failed to fetch Hacker News.</li>';
   }
@@ -200,11 +234,11 @@ async function fetchGitHub() {
     d.setDate(d.getDate() - 7);
     const dateStr = d.toISOString().split('T')[0];
 
-    const res = await fetch(`https://api.github.com/search/repositories?q=created:>${dateStr}&sort=stars&order=desc`);
+    const res = await fetch(`https://api.github.com/search/repositories?q=created:>${dateStr}&sort=stars&order=desc&per_page=${ITEMS_PER_LIST}`);
     const data = await res.json();
-    const top3 = (data.items || []).slice(0, 3);
+    const top = (data.items || []).slice(0, ITEMS_PER_LIST);
 
-    list.replaceChildren(...top3.map(repo => feedItem({
+    list.replaceChildren(...top.map(repo => feedItem({
       title: String(repo.full_name),
       url: repo.html_url,
       source: 'GIT',

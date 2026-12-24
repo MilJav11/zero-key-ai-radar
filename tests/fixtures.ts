@@ -1,6 +1,6 @@
 import { test as base, expect, type Page, type Route } from '@playwright/test';
 
-export const HN = /^https:\/\/hacker-news\.firebaseio\.com\//;
+export const HN = /^https:\/\/hn\.algolia\.com\/api\/v1\/search\?/;
 export const GITHUB = /^https:\/\/api\.github\.com\/search\/repositories/;
 export const JINA = /^https:\/\/r\.jina\.ai\//;
 
@@ -16,11 +16,12 @@ export function json(route: Route, body: unknown, status = 200) {
   });
 }
 
+const algolia = (stories: Story[]) => ({
+  hits: stories.map(s => ({ objectID: String(s.id), title: s.title, url: s.url, points: s.score })),
+});
+
 export async function mockHackerNews(page: Page, stories: Story[]) {
-  await page.route(HN, route => {
-    const item = /\/item\/(\d+)\.json$/.exec(route.request().url());
-    return json(route, item ? stories.find(s => s.id === Number(item[1])) : stories.map(s => s.id));
-  });
+  await page.route(HN, route => json(route, algolia(stories)));
 }
 
 export async function mockGitHub(page: Page, repos: Repo[]) {
@@ -48,10 +49,7 @@ export const test = base.extend<{ network: void }>({
     });
     await context.route(/^https:\/\/cdn\.tailwindcss\.com\//, route =>
       route.fulfill({ contentType: 'application/javascript', body: '' }));
-    await context.route(HN, route => {
-      const item = /\/item\/1\.json$/.test(route.request().url());
-      return json(route, item ? defaultStories[0] : [1]);
-    });
+    await context.route(HN, route => json(route, algolia(defaultStories)));
     await context.route(GITHUB, route => json(route, { items: defaultRepos }));
     await use();
     expect(unmocked, 'unmocked network requests').toEqual([]);
