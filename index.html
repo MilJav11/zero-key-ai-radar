@@ -4,48 +4,73 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Executive AI Briefing — Zero-Key Radar</title>
-    <meta name="description" content="AI stories from Hacker News, new GitHub repositories and a page-to-text reader. Runs in your browser.">
+    <meta name="description" content="A two-minute morning page: fast-rising GitHub repositories, a few AI stories and a page-to-text reader. Runs in your browser.">
     <script src="https://cdn.tailwindcss.com"></script>
+    <script src="ranking.js"></script>
     <style>
         @keyframes pulse-fade {
             0%, 100% { opacity: 0.4; }
             50% { opacity: 1; }
         }
         .animate-pulse { animation: pulse-fade 1.5s ease-in-out infinite; }
+        /* Long names and links must not widen a phone screen. */
+        li, p { overflow-wrap: anywhere; }
+        [hidden] { display: none !important; }
     </style>
 </head>
-<body class="bg-[#0a0a0a] text-gray-300 font-sans p-8">
-    <h1 class="text-4xl font-bold text-white mb-2">Executive AI Briefing</h1>
-    <p id="current-time" class="text-gray-500 mb-8"></p>
+<body class="bg-[#0a0a0a] text-gray-300 font-sans p-4 sm:p-8">
+    <h1 class="text-3xl sm:text-4xl font-bold text-white mb-2">Executive AI Briefing</h1>
+    <p id="current-time" class="text-gray-500 mb-4"></p>
+    <button type="button" id="refresh" class="border border-gray-700 hover:border-gray-500 text-gray-200 px-4 py-2 rounded font-bold text-sm disabled:opacity-50">Refresh</button>
+    <p id="storage-notice" role="status" hidden class="mt-4 text-sm text-yellow-500">This browser is not saving data (storage is full or blocked). What could not be saved lasts only until you close the page.</p>
 
-    <div class="max-w-screen-2xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-6 mt-10">
+    <div class="max-w-screen-2xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-6 mt-6 items-start">
         <!-- AI Radar (Hacker News) -->
-        <div class="bg-[#111111] border border-gray-800 p-6 rounded-xl shadow-lg">
-            <h2 class="text-lg font-bold mb-4 text-white uppercase tracking-wider">AI Radar</h2>
-            <p class="text-xs text-gray-500 mb-3">AI and LLM stories from Hacker News, last 7 days with over 50 points, by score</p>
-            <ul id="hn-list"><li class="animate-pulse text-gray-700 text-sm">Fetching radar data...</li></ul>
+        <div class="min-w-0 bg-[#111111] border border-gray-800 p-4 sm:p-6 rounded-xl shadow-lg">
+            <h2 class="text-lg font-bold mb-2 text-white uppercase tracking-wider">AI Radar</h2>
+            <p class="text-xs text-gray-500 mb-2">AI stories from Hacker News, last 7 days, over 50 points, by score. No Ask HN or Tell HN threads, one story per topic, at most 2 per company.</p>
+            <p id="hn-age" class="text-xs text-gray-500 mb-3"></p>
+            <p id="hn-notice" role="status" hidden class="text-xs text-yellow-500 mb-3"></p>
+            <ul id="hn-list"></ul>
         </div>
         <!-- GitHub Trends -->
-        <div class="bg-[#111111] border border-gray-800 p-6 rounded-xl shadow-lg">
-            <h2 class="text-lg font-bold mb-4 text-white uppercase tracking-wider">GitHub Trends</h2>
-            <ul id="git-list"><li class="animate-pulse text-gray-700 text-sm">Scanning repositories...</li></ul>
+        <div class="min-w-0 bg-[#111111] border border-gray-800 p-4 sm:p-6 rounded-xl shadow-lg">
+            <h2 class="text-lg font-bold mb-2 text-white uppercase tracking-wider">GitHub Trends</h2>
+            <p class="text-xs text-gray-500 mb-3">Created in the last 90 days, pushed in the last 7, ranked by average stars per day. Forks, archived repositories, those without a license or a detected language, and likely junk are left out.</p>
+            <div role="group" aria-label="Topic" class="flex flex-wrap gap-2 mb-3">
+                <button type="button" data-topic="all" aria-pressed="true" class="text-xs border border-gray-700 rounded px-3 py-1.5 aria-pressed:bg-gray-200 aria-pressed:text-black">All</button>
+                <button type="button" data-topic="ai" aria-pressed="false" class="text-xs border border-gray-700 rounded px-3 py-1.5 aria-pressed:bg-gray-200 aria-pressed:text-black">AI</button>
+                <button type="button" data-topic="dev" aria-pressed="false" class="text-xs border border-gray-700 rounded px-3 py-1.5 aria-pressed:bg-gray-200 aria-pressed:text-black">Dev tools</button>
+                <button type="button" data-topic="security" aria-pressed="false" class="text-xs border border-gray-700 rounded px-3 py-1.5 aria-pressed:bg-gray-200 aria-pressed:text-black">Security &amp; testing</button>
+            </div>
+            <p id="git-age" class="text-xs text-gray-500 mb-3"></p>
+            <p id="git-notice" role="status" hidden class="text-xs text-yellow-500 mb-3"></p>
+            <ul id="git-list"></ul>
         </div>
         <!-- Persistent Vault -->
-        <div class="bg-[#111111] border border-gray-800 p-6 rounded-xl shadow-lg">
+        <div class="min-w-0 bg-[#111111] border border-gray-800 p-4 sm:p-6 rounded-xl shadow-lg">
             <h2 class="text-lg font-bold mb-4 text-white uppercase tracking-wider">Persistent Vault</h2>
             <ul id="vault-list"></ul>
         </div>
     </div>
 
     <!-- Page Reader -->
-    <div class="mt-8 bg-[#111111] border border-gray-800 p-6 rounded-xl shadow-lg">
+    <div class="mt-8 bg-[#111111] border border-gray-800 p-4 sm:p-6 rounded-xl shadow-lg">
         <h2 class="text-lg font-bold mb-1 text-white uppercase tracking-wider">Page Reader (Jina)</h2>
         <p class="text-xs text-gray-500 mb-4">Converts a web page to plain text, with no AI analysis. The URL you enter is sent to Jina (r.jina.ai), a third-party service.</p>
-        <div class="flex gap-2 mb-4">
-            <input type="text" id="live-url" placeholder="Paste URL here..." class="w-full bg-black border border-gray-700 text-gray-300 px-4 py-2 rounded focus:outline-none focus:border-green-500">
+        <div class="flex flex-col sm:flex-row gap-2 mb-4">
+            <input type="text" id="live-url" placeholder="Paste URL here..." class="w-full min-w-0 bg-black border border-gray-700 text-gray-300 px-4 py-2 rounded focus:outline-none focus:border-green-500">
             <button type="button" onclick="readPage()" class="bg-green-700 hover:bg-green-600 text-white px-6 py-2 rounded font-bold transition whitespace-nowrap">Read page</button>
         </div>
-        <div id="scrape-result" class="text-sm text-gray-400 font-mono whitespace-pre-wrap max-h-96 overflow-y-auto">Waiting for input...</div>
+        <div id="scrape-result" class="text-sm text-gray-400 font-mono whitespace-pre-wrap break-words max-h-96 overflow-y-auto">Waiting for input...</div>
+    </div>
+
+    <!-- Undo for hidden items; stays at the bottom of the screen -->
+    <div id="hidden-bar" hidden class="sticky bottom-2 mt-6 mx-auto max-w-xl bg-[#1a1a1a] border border-gray-700 rounded-lg shadow-lg px-4 py-2 text-sm">
+        <div class="flex items-center justify-between gap-3">
+            <span id="hidden-text" class="min-w-0 truncate"></span>
+            <button type="button" id="undo" class="border border-gray-600 rounded px-3 py-1.5 font-bold text-white">Undo</button>
+        </div>
     </div>
 
     <!-- Footer -->
@@ -58,15 +83,8 @@
 <script>
 // ==================== SAFE DOM HELPERS ====================
 // External data only ever reaches the page through textContent and safeUrl().
-function safeUrl(value) {
-  if (typeof value !== 'string') return null;
-  try {
-    const url = new URL(value);
-    return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : null;
-  } catch {
-    return null;
-  }
-}
+// Cached data counts as external: localStorage can hold anything.
+const { safeUrl } = Ranking;
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -90,24 +108,131 @@ function button(className, text, onClick) {
   return b;
 }
 
-function feedItem({ title, url, source, detail }) {
-  const li = el('li', 'mb-2 text-sm');
-  const href = safeUrl(url);
-  if (href) {
-    li.append(
-      externalLink(href, title), ' ',
-      button('save-btn ml-2 text-xs text-green-400 font-bold', '[Save]', () => saveToVault({ title, url: href, source }))
-    );
-  } else {
-    li.append(el('span', 'text-gray-400', title));
+// ==================== STORAGE ====================
+// localStorage may be full or blocked. What cannot be saved is kept in memory.
+const unsaved = new Map();
+
+function readJson(key) {
+  try {
+    return JSON.parse(unsaved.has(key) ? unsaved.get(key) : localStorage.getItem(key));
+  } catch {
+    return null;
   }
-  li.append(el('p', 'text-xs text-gray-500 mt-1 mb-3 line-clamp-2', detail));
+}
+
+function writeJson(key, value) {
+  const text = JSON.stringify(value);
+  try {
+    localStorage.setItem(key, text);
+    unsaved.delete(key);
+  } catch {
+    unsaved.set(key, text);
+  }
+  document.getElementById('storage-notice').hidden = unsaved.size === 0;
+}
+
+// ==================== HIDDEN ITEMS ====================
+const HIDDEN_KEY = 'radar.hidden.v1';
+const HIDDEN_LIMIT = 500;
+
+function loadHidden() {
+  const stored = readJson(HIDDEN_KEY);
+  if (!Array.isArray(stored)) return [];
+  return stored.filter(i => i && typeof i.key === 'string' && typeof i.label === 'string');
+}
+
+function storeHidden(items) {
+  writeJson(HIDDEN_KEY, items.slice(-HIDDEN_LIMIT));
+  renderHiddenBar();
+  Object.keys(SOURCES).forEach(render);
+}
+
+function renderHiddenBar() {
+  const items = loadHidden();
+  document.getElementById('hidden-bar').hidden = !items.length;
+  if (items.length) {
+    document.getElementById('hidden-text').textContent = `Hidden: ${items.length} · last: ${items.at(-1).label}`;
+  }
+}
+
+// ==================== "NEW" MARKS ====================
+// Loading again within half an hour still counts as the same visit.
+const SEEN_KEY = 'radar.seen.v1';
+const VISIT_GAP = 30 * 60 * 1000;
+const visits = {};
+
+const stringsOf = value => Array.isArray(value) ? value.filter(v => typeof v === 'string') : null;
+
+function startVisit(source) {
+  const stored = readJson(SEEN_KEY)?.[source];
+  const visit = { previous: stringsOf(stored?.previous), current: stringsOf(stored?.current) ?? [], at: Number(stored?.at) || 0 };
+  if (visit.current.length && Date.now() - visit.at > VISIT_GAP) {
+    visit.previous = visit.current;
+    visit.current = [];
+  }
+  visits[source] = visit;
+}
+
+// Nothing is marked on the first visit, when everything would be "new".
+const isNew = (source, key) => visits[source].previous !== null && !visits[source].previous.includes(key);
+
+function markSeen(source, keys) {
+  const visit = visits[source];
+  visit.current = [...new Set([...visit.current, ...keys])];
+  visit.at = Date.now();
+  // Merged into what is stored: the other list may not have read its record yet.
+  writeJson(SEEN_KEY, { ...readJson(SEEN_KEY), [source]: visit });
+}
+
+// ==================== LIST ITEMS ====================
+const ACTION = 'text-xs font-bold border border-gray-800 hover:border-gray-600 rounded px-3 py-1.5 mr-2 ';
+
+function ago(then) {
+  const minutes = Math.floor((Date.now() - then) / 60000);
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
+  return hours < 48 ? `${hours} h ago` : `${Math.floor(hours / 24)} days ago`;
+}
+
+function feedItem({ key, title, url, source, description, why, fresh }) {
+  const li = el('li', 'mb-4 text-sm');
+  const href = safeUrl(url);
+  li.append(href ? externalLink(href, title) : el('span', 'text-gray-400', title));
+  if (fresh) li.append(' ', el('span', 'badge-new text-[10px] uppercase font-bold text-black bg-green-500 rounded px-1', 'new'));
+  if (description) li.append(el('p', 'text-xs text-gray-400 mt-1 line-clamp-2', description));
+  li.append(el('p', 'why text-xs text-gray-500 mt-1 mb-2', why));
+  if (href) li.append(button(ACTION + 'save-btn text-green-400', 'Save', () => saveToVault({ title, url: href, source })));
+  li.append(button(ACTION + 'hide-btn text-gray-400', 'Hide', () =>
+    storeHidden([...loadHidden().filter(i => i.key !== key), { key, label: title }])));
   return li;
+}
+
+function repoItem(repo) {
+  const parts = [
+    `~${Math.round(repo.perDay).toLocaleString('en-US')} stars/day (estimate)`,
+    repo.license === 'NOASSERTION' ? 'custom license' : repo.license,
+    `pushed ${ago(repo.pushedAt)}`,
+    repo.language,
+  ];
+  if (repo.penalties.length) parts.push('ranked lower: ' + repo.penalties.join(', '));
+  return {
+    key: 'repo:' + repo.name, title: repo.name, url: repo.url, source: 'GIT',
+    description: repo.description || 'No description.', why: parts.join(' · '),
+  };
+}
+
+function storyItem(story) {
+  const host = new URL(story.url).hostname.replace(/^www\./, '');
+  return {
+    key: 'news:' + story.id, title: story.title, url: story.url, source: 'HN',
+    why: `${story.points} points · ${host}`,
+  };
 }
 
 // ==================== SOURCE STATUS ====================
 const STATE_COLORS = {
-  'loading': 'text-gray-400', 'OK': 'text-green-500', 'empty': 'text-yellow-500',
+  'loading': 'text-gray-400', 'cached': 'text-gray-400', 'OK': 'text-green-500', 'empty': 'text-yellow-500',
   'rate limited': 'text-yellow-500', 'error': 'text-red-500',
 };
 
@@ -134,29 +259,164 @@ function failure(name, error, rateLimitStatuses) {
   return { state: 'error', text: `${name} request failed (${error.message}).` };
 }
 
-async function loadList({ listId, source, name, url, rateLimitStatuses, toItems, emptyText }) {
-  const list = document.getElementById(listId);
-  const show = (className, text) => list.replaceChildren(el('li', className, text));
-  setStatus(source, 'loading');
-  try {
-    const items = toItems(await (await fetchOk(url)).json());
-    if (items.length) {
-      list.replaceChildren(...items.map(feedItem));
-      setStatus(source, 'OK');
-    } else {
-      show('text-gray-500 text-sm', emptyText);
-      setStatus(source, 'empty');
-    }
-  } catch (error) {
-    const { state, text } = failure(name, error, rateLimitStatuses);
-    show(state === 'error' ? 'text-red-500 text-sm' : 'text-yellow-500 text-sm', text);
-    setStatus(source, state);
-  }
-}
-
 function arrayOf(value) {
   if (!Array.isArray(value)) throw new Error('unexpected response');
   return value;
+}
+
+// ==================== SOURCES ====================
+const CACHE_TTL = 3 * 60 * 60 * 1000;
+const MIN_POINTS = 50;
+
+function hackerNewsSearchUrl() {
+  const weekAgo = Math.floor(Date.now() / 1000) - 7 * 24 * 60 * 60;
+  return 'https://hn.algolia.com/api/v1/search?' + new URLSearchParams({
+    query: Ranking.AI_TERMS.join(' '),
+    optionalWords: Ranking.AI_TERMS.join(' '),
+    tags: 'story',
+    numericFilters: `created_at_i>${weekAgo},points>${MIN_POINTS}`,
+    restrictSearchableAttributes: 'title',
+    queryType: 'prefixNone',
+    typoTolerance: 'false',
+    // Hits come back by relevance, so all of them must fit to sort by score.
+    hitsPerPage: '500',
+  });
+}
+
+// GitHub cannot sort by stars per day. The second, shorter window catches young
+// repositories that do not yet reach the top 100 of the long one by total stars.
+function githubSearchUrls() {
+  const day = daysAgo => new Date(Date.now() - daysAgo * Ranking.DAY).toISOString().slice(0, 10);
+  return [Ranking.MAX_AGE_DAYS, 14].map(age => 'https://api.github.com/search/repositories?' + new URLSearchParams({
+    // GitHub compares whole days; the ranking rules apply the exact cut.
+    q: `created:>=${day(age)} pushed:>=${day(Ranking.ACTIVE_DAYS)} stars:>=${Ranking.MIN_STARS}`,
+    sort: 'stars', order: 'desc', per_page: '100',
+  }));
+}
+
+const isText = value => typeof value === 'string';
+
+function validRepo(r) {
+  return Boolean(r) && [r.name, r.url, r.description].every(isText) &&
+    [r.language, r.license].every(v => v === null || isText(v)) &&
+    [r.createdAt, r.pushedAt, r.stars, r.forks].every(Number.isFinite) &&
+    Array.isArray(r.topics) && r.topics.every(isText);
+}
+
+function validStory(s) {
+  return Boolean(s) && isText(s.id) && isText(s.title) && Number.isFinite(s.points) && safeUrl(s.url) !== null;
+}
+
+const fetchJson = async url => (await fetchOk(url)).json();
+
+let topic = 'all';
+
+const SOURCES = {
+  git: {
+    name: 'GitHub', listId: 'git-list', rateLimitStatuses: [403, 429], valid: validRepo,
+    loadingText: 'Scanning repositories...',
+    async load() {
+      const answers = await Promise.all(githubSearchUrls().map(async url => arrayOf((await fetchJson(url)).items)));
+      const repos = answers.flat().filter(Boolean).map(Ranking.toRepo).filter(validRepo);
+      return [...new Map(repos.map(repo => [repo.name, repo])).values()];
+    },
+    rank: (items, at) => Ranking.rankRepos(items, at),
+    select: (pool, hidden) => Ranking.selectRepos(pool, { hidden, topic }).map(repoItem),
+    emptyText(pool) {
+      if (!pool.length) return 'No repositories pass the filters right now.';
+      return Ranking.selectRepos(pool, { topic }).length
+        ? 'Everything here is hidden.' : 'No repositories in this topic right now.';
+    },
+  },
+  hn: {
+    name: 'Hacker News', listId: 'hn-list', rateLimitStatuses: [429], valid: validStory,
+    loadingText: 'Fetching radar data...',
+    async load() {
+      return arrayOf((await fetchJson(hackerNewsSearchUrl())).hits).filter(Boolean).map(Ranking.toStory);
+    },
+    rank: items => Ranking.rankStories(items),
+    select: (pool, hidden) => Ranking.selectStories(pool, { hidden }).map(storyItem),
+    emptyText: pool => pool.length
+      ? 'Everything here is hidden.' : `No AI stories found with over ${MIN_POINTS} points in the last 7 days.`,
+  },
+};
+
+// What each list is showing: { at, pool, loading, failure }.
+const state = { git: {}, hn: {} };
+const cacheKey = source => `radar.cache.${source}.v1`;
+
+function readCache(source) {
+  const stored = readJson(cacheKey(source));
+  // A date in the future would keep the entry "fresh" for ever.
+  if (!stored || !Number.isFinite(stored.at) || stored.at > Date.now() + 60000 || !Array.isArray(stored.items)) return null;
+  const items = stored.items.filter(SOURCES[source].valid);
+  return stored.items.length && !items.length ? null : { at: stored.at, items };
+}
+
+function setEntry(source, entry) {
+  state[source].at = entry.at;
+  state[source].pool = SOURCES[source].rank(entry.items, entry.at);
+}
+
+async function refresh(source) {
+  const current = state[source];
+  if (current.loading) return;
+  current.loading = true;
+  current.failure = null;
+  setStatus(source, 'loading');
+  render(source);
+  try {
+    const entry = { at: Date.now(), items: await SOURCES[source].load() };
+    setEntry(source, entry);
+    writeJson(cacheKey(source), entry);
+    setStatus(source, current.pool.length ? 'OK' : 'empty');
+  } catch (error) {
+    current.failure = failure(SOURCES[source].name, error, SOURCES[source].rateLimitStatuses);
+    setStatus(source, current.failure.state);
+  }
+  current.loading = false;
+  render(source);
+}
+
+function renderAge(source) {
+  const { at } = state[source];
+  document.getElementById(source + '-age').textContent = at === undefined ? '' : 'Updated ' + ago(at);
+}
+
+function render(source) {
+  const { listId, loadingText, select, emptyText } = SOURCES[source];
+  const { pool, failure: problem, loading } = state[source];
+  const list = document.getElementById(listId);
+  const show = (className, text) => list.replaceChildren(el('li', className, text));
+
+  const notice = document.getElementById(source + '-notice');
+  notice.hidden = !(problem && pool);
+  notice.textContent = problem && pool ? `${problem.text} Showing the last saved results.` : '';
+  renderAge(source);
+  document.getElementById('refresh').disabled = Object.values(state).some(s => s.loading);
+
+  if (!pool) {
+    if (problem) show(problem.state === 'error' ? 'text-red-500 text-sm' : 'text-yellow-500 text-sm', problem.text);
+    else if (loading) show('animate-pulse text-gray-700 text-sm', loadingText);
+    return;
+  }
+  const items = select(pool, new Set(loadHidden().map(i => i.key)));
+  if (!items.length) return show('text-gray-500 text-sm', emptyText(pool));
+  list.replaceChildren(...items.map(item => feedItem({ ...item, fresh: isNew(source, item.key) })));
+  markSeen(source, items.map(item => item.key));
+}
+
+// Shows what is cached and fetches only if it is missing or older than 3 hours.
+function start(source) {
+  startVisit(source);
+  const cached = readCache(source);
+  if (cached) setEntry(source, cached);
+  if (cached && Date.now() - cached.at < CACHE_TTL) {
+    setStatus(source, 'cached');
+    render(source);
+  } else {
+    refresh(source);
+  }
 }
 
 // ==================== VAULT ====================
@@ -164,17 +424,13 @@ const VAULT_KEY = 'aiVault';
 const SOURCE_COLORS = new Map([['HN', 'text-orange-400'], ['GIT', 'text-gray-300'], ['WEB', 'text-purple-400']]);
 
 function loadVault() {
-  try {
-    const stored = JSON.parse(localStorage.getItem(VAULT_KEY));
-    if (!Array.isArray(stored)) return [];
-    return stored.filter(i => i && typeof i.url === 'string' && typeof i.title === 'string');
-  } catch {
-    return [];
-  }
+  const stored = readJson(VAULT_KEY);
+  if (!Array.isArray(stored)) return [];
+  return stored.filter(i => i && typeof i.url === 'string' && typeof i.title === 'string');
 }
 
 function storeVault(items) {
-  localStorage.setItem(VAULT_KEY, JSON.stringify(items));
+  writeJson(VAULT_KEY, items);
   renderVault();
 }
 
@@ -190,7 +446,7 @@ function vaultItem(item) {
   li.append(
     el('span', 'text-xs font-bold mr-2 ' + (SOURCE_COLORS.get(source) || 'text-gray-400'), `[${source}]`),
     href ? externalLink(href, item.title) : el('span', 'text-gray-400', item.title), ' ',
-    button('del-btn text-red-500 ml-2 font-bold', '[X]', () => storeVault(loadVault().filter(i => i.url !== item.url)))
+    button('del-btn text-red-500 ml-2 px-2 py-1 font-bold', '[X]', () => storeVault(loadVault().filter(i => i.url !== item.url)))
   );
   return li;
 }
@@ -240,84 +496,32 @@ function initClock() {
   el.textContent = now.toLocaleDateString('en-US', options);
 }
 
-// ==================== HACKER NEWS FETCH ====================
-const ITEMS_PER_LIST = 5;
-const MIN_POINTS = 50;
-const AI_TERMS = ['AI', 'LLM', 'LLMs', 'GPT', 'ChatGPT', 'OpenAI', 'Anthropic', 'Claude', 'Gemini', 'DeepSeek', 'Mistral'];
-// Algolia matches loosely, so titles are filtered again on whole words.
-const AI_TITLE = new RegExp(`\\b(?:${AI_TERMS.join('|')}|GPT\\d+|A\\.I)\\b`, 'i');
-
-function hackerNewsSearchUrl() {
-  const weekAgo = Math.floor(Date.now() / 1000) - 7 * 24 * 60 * 60;
-  return 'https://hn.algolia.com/api/v1/search?' + new URLSearchParams({
-    query: AI_TERMS.join(' '),
-    optionalWords: AI_TERMS.join(' '),
-    tags: 'story',
-    numericFilters: `created_at_i>${weekAgo},points>${MIN_POINTS}`,
-    restrictSearchableAttributes: 'title',
-    queryType: 'prefixNone',
-    typoTolerance: 'false',
-    // Hits come back by relevance, so all of them must fit to sort by score.
-    hitsPerPage: '500',
-  });
-}
-
-// Two hits are the same story if they share a link or a title.
-function dedupeKeys(title, url) {
-  const link = new URL(url);
-  return [
-    'url:' + link.hostname.replace(/^www\./, '') + link.pathname.replace(/\/+$/, '') + link.search,
-    'title:' + title.toLowerCase().replace(/\s+/g, ' ').trim(),
-  ];
-}
-
-function pickStories(hits) {
-  const seen = new Set();
-  const stories = [];
-  for (const hit of [...hits].sort((x, y) => (Number(y.points) || 0) - (Number(x.points) || 0))) {
-    const title = String(hit.title || '');
-    if (!AI_TITLE.test(title)) continue;
-    const url = safeUrl(hit.url) || `https://news.ycombinator.com/item?id=${encodeURIComponent(hit.objectID)}`;
-    const keys = dedupeKeys(title, url);
-    if (keys.some(key => seen.has(key))) continue;
-    keys.forEach(key => seen.add(key));
-    stories.push({ title, url, source: 'HN', detail: `Score: ${hit.points}` });
-    if (stories.length === ITEMS_PER_LIST) break;
-  }
-  return stories;
-}
-
-function fetchHackerNews() {
-  return loadList({
-    listId: 'hn-list', source: 'hn', name: 'Hacker News', rateLimitStatuses: [429],
-    url: hackerNewsSearchUrl(),
-    toItems: data => pickStories(arrayOf(data.hits)),
-    emptyText: `No AI stories found with over ${MIN_POINTS} points in the last 7 days.`,
-  });
-}
-
-// ==================== GITHUB FETCH ====================
-function fetchGitHub() {
-  const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
-  return loadList({
-    listId: 'git-list', source: 'git', name: 'GitHub', rateLimitStatuses: [403, 429],
-    url: `https://api.github.com/search/repositories?q=created:>${since}&sort=stars&order=desc&per_page=${ITEMS_PER_LIST}`,
-    toItems: data => arrayOf(data.items).slice(0, ITEMS_PER_LIST).map(repo => ({
-      title: String(repo.full_name),
-      url: repo.html_url,
-      source: 'GIT',
-      detail: String(repo.description || 'No description.'),
-    })),
-    emptyText: 'No new repositories found in the last 7 days.',
-  });
-}
+// A tab left open must not go on saying "just now".
+const renderAges = () => Object.keys(SOURCES).forEach(renderAge);
 
 // ==================== INITIALIZATION ====================
 window.onload = function() {
   initClock();
   renderVault();
-  fetchHackerNews();
-  fetchGitHub();
+  renderHiddenBar();
+
+  document.getElementById('refresh').addEventListener('click', () => {
+    Object.keys(SOURCES).forEach(source => {
+      startVisit(source);
+      refresh(source);
+    });
+  });
+  document.getElementById('undo').addEventListener('click', () => storeHidden(loadHidden().slice(0, -1)));
+  const topicButtons = document.querySelectorAll('[data-topic]');
+  topicButtons.forEach(b => b.addEventListener('click', () => {
+    topic = b.dataset.topic;
+    topicButtons.forEach(other => other.setAttribute('aria-pressed', String(other === b)));
+    render('git');
+  }));
+  setInterval(renderAges, 60000);
+  document.addEventListener('visibilitychange', renderAges);
+
+  Object.keys(SOURCES).forEach(start);
 };
 </script>
 </body>

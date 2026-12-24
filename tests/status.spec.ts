@@ -64,7 +64,7 @@ test('empty results are stated in both lists', async ({ page }) => {
   await page.route(HN, route => json(route, { hits: [] }));
   await page.goto('/index.html');
 
-  await expect(page.locator('#git-list')).toContainText('No new repositories found');
+  await expect(page.locator('#git-list')).toContainText('No repositories pass the filters');
   await expect(page.locator('#hn-list')).toContainText('No AI stories found');
   await expect(footer(page)).toContainText('GitHub: empty');
   await expect(footer(page)).toContainText('Hacker News: empty');
