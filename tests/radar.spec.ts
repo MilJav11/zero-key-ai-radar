@@ -3,15 +3,20 @@ import { test, expect, mockGitHub, mockHackerNews, type Story } from './fixtures
 const story = (id: number, title: string, score = 10, url = `https://example.com/${id}`): Story =>
   ({ id, title, url, score });
 
-test('AI Radar asks HN Algolia for stories from the last 7 days', async ({ page }) => {
+// Algolia returns hits by relevance, not by score. The points floor keeps the
+// result small enough to fit in one response, so sorting it by score is exact.
+test('AI Radar asks HN Algolia for every popular story from the last 7 days', async ({ page }) => {
   const request = page.waitForRequest(/hn\.algolia\.com\/api\/v1\/search\?/);
   await page.goto('/index.html');
   const params = new URL((await request).url()).searchParams;
 
   expect(params.get('tags')).toBe('story');
-  const since = Number(/^created_at_i>(\d+)$/.exec(params.get('numericFilters') ?? '')?.[1]);
+  expect(params.get('hitsPerPage')).toBe('500');
+  const filters = /^created_at_i>(\d+),points>50$/.exec(params.get('numericFilters') ?? '');
+  expect(filters, 'numericFilters has a time window and a points floor').not.toBeNull();
   const weekAgo = Date.now() / 1000 - 7 * 24 * 60 * 60;
-  expect(Math.abs(since - weekAgo)).toBeLessThan(60);
+  expect(Math.abs(Number(filters![1]) - weekAgo)).toBeLessThan(60);
+  await expect(page.locator('body')).toContainText('over 50 points');
 });
 
 test('AI Radar keeps only titles that mention AI as a whole word', async ({ page }) => {

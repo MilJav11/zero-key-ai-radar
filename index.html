@@ -22,7 +22,7 @@
         <!-- AI Radar (Hacker News) -->
         <div class="bg-[#111111] border border-gray-800 p-6 rounded-xl shadow-lg">
             <h2 class="text-lg font-bold mb-4 text-white uppercase tracking-wider">AI Radar</h2>
-            <p class="text-xs text-gray-500 mb-3">AI and LLM stories from Hacker News, last 7 days, by score</p>
+            <p class="text-xs text-gray-500 mb-3">AI and LLM stories from Hacker News, last 7 days with over 50 points, by score</p>
             <ul id="hn-list"><li class="animate-pulse text-gray-700 text-sm">Fetching radar data...</li></ul>
         </div>
         <!-- GitHub Trends -->
@@ -242,6 +242,7 @@ function initClock() {
 
 // ==================== HACKER NEWS FETCH ====================
 const ITEMS_PER_LIST = 5;
+const MIN_POINTS = 50;
 const AI_TERMS = ['AI', 'LLM', 'LLMs', 'GPT', 'ChatGPT', 'OpenAI', 'Anthropic', 'Claude', 'Gemini', 'DeepSeek', 'Mistral'];
 // Algolia matches loosely, so titles are filtered again on whole words.
 const AI_TITLE = new RegExp(`\\b(?:${AI_TERMS.join('|')}|GPT\\d+|A\\.I)\\b`, 'i');
@@ -252,11 +253,12 @@ function hackerNewsSearchUrl() {
     query: AI_TERMS.join(' '),
     optionalWords: AI_TERMS.join(' '),
     tags: 'story',
-    numericFilters: `created_at_i>${weekAgo}`,
+    numericFilters: `created_at_i>${weekAgo},points>${MIN_POINTS}`,
     restrictSearchableAttributes: 'title',
     queryType: 'prefixNone',
     typoTolerance: 'false',
-    hitsPerPage: '100',
+    // Hits come back by relevance, so all of them must fit to sort by score.
+    hitsPerPage: '500',
   });
 }
 
@@ -290,7 +292,7 @@ function fetchHackerNews() {
     listId: 'hn-list', source: 'hn', name: 'Hacker News', rateLimitStatuses: [429],
     url: hackerNewsSearchUrl(),
     toItems: data => pickStories(arrayOf(data.hits)),
-    emptyText: 'No AI stories found in the last 7 days.',
+    emptyText: `No AI stories found with over ${MIN_POINTS} points in the last 7 days.`,
   });
 }
 

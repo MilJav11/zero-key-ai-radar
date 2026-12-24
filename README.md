@@ -10,7 +10,7 @@ A one-page dashboard of AI news and new GitHub repositories. It is a static site
 
 ## What it does
 
-- **AI Radar:** 5 Hacker News stories about AI and LLMs from the last 7 days, ordered by score. It uses the [HN Algolia search API](https://hn.algolia.com/api), keeps only titles with words such as "AI", "LLM" or "OpenAI", and removes duplicates.
+- **AI Radar:** 5 Hacker News stories about AI and LLMs from the last 7 days with over 50 points, ordered by score. It uses the [HN Algolia search API](https://hn.algolia.com/api), keeps only titles with words such as "AI", "LLM" or "OpenAI", and removes duplicates.
 - **GitHub Trends:** the 5 most starred repositories created in the last 7 days.
 - **Persistent Vault:** save links from either list. They are kept in your browser's `localStorage`.
 - **Page Reader (Jina):** converts a web page to plain text using [Jina Reader](https://jina.ai/reader/). It does no AI analysis. The URL you enter is sent to Jina.
