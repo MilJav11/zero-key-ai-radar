@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { test, expect, mockGitHub, mockHackerNews, JINA } from './fixtures';
+import { test, expect, mockGitHub, mockHackerNews, repo, JINA } from './fixtures';
 
 // If any of these strings is ever parsed as HTML, onerror sets window.__xss.
 const payload = (name: string) => `<img src=x onerror="window.__xss='${name}'">`;
@@ -20,13 +20,16 @@ async function seedVault(page: Page, raw: string) {
 
 test('GitHub data is shown as text, never as HTML', async ({ page }) => {
   await mockGitHub(page, [
-    { full_name: `octo/${payload('git-name')}`, html_url: 'https://github.com/octo/a', description: payload('git-desc') },
-    { full_name: 'octo/bad-link', html_url: "javascript:window.__xss='git-url'", description: null },
-    { full_name: 'octo/quote', html_url: `https://github.com/"${payload('git-href')}`, description: null },
+    repo(`octo/${payload('git-name')}`, {
+      description: payload('git-desc'), language: payload('git-language'), license: { spdx_id: payload('git-license') },
+    }),
+    repo('octo/bad-link', { html_url: "javascript:window.__xss='git-url'", description: null }),
+    repo('octo/quote', { html_url: `https://github.com/"${payload('git-href')}` }),
   ]);
   await page.goto('/index.html');
 
-  await expectInert(page, page.locator('#git-list'), payload('git-name'), payload('git-desc'), 'octo/bad-link');
+  await expectInert(page, page.locator('#git-list'),
+    payload('git-name'), payload('git-desc'), payload('git-language'), payload('git-license'), 'octo/bad-link');
   await expect(page.locator('#git-list a', { hasText: 'octo/bad-link' })).toHaveCount(0);
 });
 
@@ -97,6 +100,30 @@ for (const [kind, raw] of [
     expect(errors).toEqual([]);
   });
 }
+
+test('a tampered cache and hidden list are shown as text', async ({ page }) => {
+  await page.goto('/index.html');
+  await expect(page.locator('#git-list')).toContainText('octo/demo');
+  await page.evaluate(([name, language, license, title, label, link]) => {
+    const now = Date.now();
+    localStorage.setItem('radar.cache.git.v1', JSON.stringify({ at: now, items: [{
+      name, url: link, description: name, language, license, createdAt: now - 864e5, pushedAt: now,
+      stars: 500, forks: 50, topics: [], fork: false, archived: false,
+    }] }));
+    localStorage.setItem('radar.cache.hn.v1', JSON.stringify({ at: now, items: [
+      { id: '1', title, url: 'https://example.com/a', points: 90 },
+      { id: '2', title: 'AI script link', url: link, points: 80 },
+    ] }));
+    localStorage.setItem('radar.hidden.v1', JSON.stringify([{ key: 'repo:x/y', label }]));
+  }, [payload('c-name'), payload('c-language'), payload('c-license'), `AI ${payload('c-title')}`,
+      payload('c-label'), "javascript:window.__xss='c-url'"]);
+  await page.reload();
+
+  await expectInert(page, page.locator('#git-list'), payload('c-name'), payload('c-language'), payload('c-license'));
+  await expectInert(page, page.locator('#hn-list'), payload('c-title'));
+  await expect(page.locator('#hn-list')).not.toContainText('AI script link');
+  await expectInert(page, page.locator('#hidden-bar'), payload('c-label'));
+});
 
 test('a reader error message is shown as text', async ({ page }) => {
   await page.addInitScript(message => {

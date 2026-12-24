@@ -1,4 +1,4 @@
-import { test, expect, mockGitHub, mockHackerNews, type Story } from './fixtures';
+import { test, expect, mockGitHub, mockHackerNews, repo, type Story } from './fixtures';
 
 const story = (id: number, title: string, score = 10, url = `https://example.com/${id}`): Story =>
   ({ id, title, url, score });
@@ -31,6 +31,8 @@ test('AI Radar keeps only titles that mention AI as a whole word', async ({ page
   await expect(page.locator('#hn-list li a')).toHaveText(wanted.slice(0, 5));
 
   await mockHackerNews(page, [story(1, wanted[5])]);
+  // Without this the page would show the cached answer.
+  await page.evaluate(() => localStorage.clear());
   await page.reload();
   await expect(page.locator('#hn-list li a')).toHaveText([wanted[5]]);
 });
@@ -50,19 +52,32 @@ test('AI Radar drops duplicates by link and by title, keeping the best score', a
 });
 
 test('a story without a url links to its Hacker News page', async ({ page }) => {
-  await mockHackerNews(page, [{ id: 777, title: 'Ask HN: which AI do you use?', score: 3 }]);
+  await mockHackerNews(page, [{ id: 777, title: 'Launch HN: an AI notebook', score: 3 }]);
   await page.goto('/index.html');
 
   await expect(page.locator('#hn-list li a'))
     .toHaveAttribute('href', 'https://news.ycombinator.com/item?id=777');
 });
 
-test('both lists show 5 items, AI Radar ordered by score', async ({ page }) => {
+test('AI Radar shows 5 stories by score and GitHub 10 repositories by stars per day', async ({ page }) => {
   await mockHackerNews(page, Array.from({ length: 8 }, (_, i) => story(i + 1, `AI story ${i + 1}`, i + 1)));
-  await mockGitHub(page, Array.from({ length: 8 }, (_, i) =>
-    ({ full_name: `octo/repo${i + 1}`, html_url: `https://github.com/octo/repo${i + 1}`, description: null })));
+  await mockGitHub(page, Array.from({ length: 12 }, (_, i) => repo(`octo/repo${i + 1}`, { stargazers_count: 1000 + i })));
   await page.goto('/index.html');
 
   await expect(page.locator('#hn-list li a')).toHaveText([8, 7, 6, 5, 4].map(n => `AI story ${n}`));
-  await expect(page.locator('#git-list li a')).toHaveText([1, 2, 3, 4, 5].map(n => `octo/repo${n}`));
+  await expect(page.locator('#git-list li a'))
+    .toHaveText([12, 11, 10, 9, 8, 7, 6, 5, 4, 3].map(n => `octo/repo${n}`));
+});
+
+test('GitHub is asked for active repositories of the last 90 and 14 days', async ({ page }) => {
+  const queries: string[] = [];
+  page.on('request', request => {
+    const url = new URL(request.url());
+    if (url.hostname === 'api.github.com') queries.push(url.searchParams.get('q')!);
+  });
+  await page.goto('/index.html');
+  await expect(page.locator('#git-list')).toContainText('octo/demo');
+
+  const day = (ago: number) => new Date(Date.now() - ago * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  expect(queries).toEqual([90, 14].map(days => `created:>${day(days)} pushed:>${day(7)} stars:>=100`));
 });

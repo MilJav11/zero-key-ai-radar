@@ -5,7 +5,25 @@ export const GITHUB = /^https:\/\/api\.github\.com\/search\/repositories/;
 export const JINA = /^https:\/\/r\.jina\.ai\//;
 
 export interface Story { id: number; title: string; url?: string; score: number }
-export interface Repo { full_name: string; html_url: string; description: string | null }
+export type Repo = ReturnType<typeof repo>;
+
+// A GitHub search item that passes every filter; override what a test is about.
+export function repo(full_name: string, over: Record<string, unknown> = {}) {
+  const daysAgo = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+  return {
+    full_name,
+    html_url: `https://github.com/${full_name}`,
+    description: 'A demo repository' as string | null,
+    language: 'Rust' as string | null,
+    license: { spdx_id: 'MIT' } as { spdx_id: string } | null,
+    created_at: daysAgo(10),
+    pushed_at: daysAgo(1),
+    stargazers_count: 1000,
+    forks_count: 80,
+    topics: [] as string[],
+    ...over,
+  };
+}
 
 export function json(route: Route, body: unknown, status = 200) {
   return route.fulfill({
@@ -32,9 +50,7 @@ export const defaultStories: Story[] = [
   { id: 1, title: 'New AI model released', url: 'https://example.com/ai', score: 120 },
 ];
 
-export const defaultRepos: Repo[] = [
-  { full_name: 'octo/demo', html_url: 'https://github.com/octo/demo', description: 'A demo repository' },
-];
+export const defaultRepos: Repo[] = [repo('octo/demo')];
 
 // No test may reach the internet: anything that is not the local server or an
 // explicit mock is aborted and fails the test.
