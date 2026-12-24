@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Executive AI Briefing — Zero-Key Radar</title>
-    <meta name="description" content="Real-time AI intelligence dashboard aggregating Hacker News, GitHub trends, and live web scraping.">
+    <meta name="description" content="AI stories from Hacker News, new GitHub repositories and a page-to-text reader. Runs in your browser.">
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
         @keyframes pulse-fade {
@@ -37,12 +37,13 @@
         </div>
     </div>
 
-    <!-- Live AI Scraper -->
+    <!-- Page Reader -->
     <div class="mt-8 bg-[#111111] border border-gray-800 p-6 rounded-xl shadow-lg">
-        <h2 class="text-lg font-bold mb-4 text-white uppercase tracking-wider">Live AI Scraper (Jina Reader)</h2>
+        <h2 class="text-lg font-bold mb-1 text-white uppercase tracking-wider">Page Reader (Jina)</h2>
+        <p class="text-xs text-gray-500 mb-4">Converts a web page to plain text, with no AI analysis. The URL you enter is sent to Jina (r.jina.ai), a third-party service.</p>
         <div class="flex gap-2 mb-4">
             <input type="text" id="live-url" placeholder="Paste URL here..." class="w-full bg-black border border-gray-700 text-gray-300 px-4 py-2 rounded focus:outline-none focus:border-green-500">
-            <button onclick="liveScrape()" class="bg-green-700 hover:bg-green-600 text-white px-6 py-2 rounded font-bold transition">Analyze</button>
+            <button type="button" onclick="readPage()" class="bg-green-700 hover:bg-green-600 text-white px-6 py-2 rounded font-bold transition">Read page</button>
         </div>
         <div id="scrape-result" class="text-sm text-gray-400 font-mono whitespace-pre-wrap max-h-96 overflow-y-auto">Waiting for input...</div>
     </div>
@@ -202,12 +203,17 @@ function renderVault() {
 }
 
 // ==================== JINA READER ====================
-async function liveScrape() {
-  const url = document.getElementById('live-url').value;
+async function readPage() {
+  const input = document.getElementById('live-url').value.trim();
   const output = document.getElementById('scrape-result');
   const show = (className, text) => output.replaceChildren(el('span', className, text));
-  if (!url) return;
-  show('text-yellow-500', 'Extracting data via Jina AI...');
+  if (!input) return;
+  const url = safeUrl(input);
+  if (!url) {
+    show('text-yellow-500', 'Enter a full URL starting with http:// or https://');
+    return;
+  }
+  show('text-yellow-500', 'Reading the page via Jina...');
   setStatus('jina', 'loading');
   try {
     const text = await (await fetchOk('https://r.jina.ai/' + url)).text();
