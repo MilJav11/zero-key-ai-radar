@@ -288,7 +288,8 @@ function hackerNewsSearchUrl() {
 function githubSearchUrls() {
   const day = daysAgo => new Date(Date.now() - daysAgo * Ranking.DAY).toISOString().slice(0, 10);
   return [Ranking.MAX_AGE_DAYS, 14].map(age => 'https://api.github.com/search/repositories?' + new URLSearchParams({
-    q: `created:>${day(age)} pushed:>${day(Ranking.ACTIVE_DAYS)} stars:>=${Ranking.MIN_STARS}`,
+    // GitHub compares whole days; the ranking rules apply the exact cut.
+    q: `created:>=${day(age)} pushed:>=${day(Ranking.ACTIVE_DAYS)} stars:>=${Ranking.MIN_STARS}`,
     sort: 'stars', order: 'desc', per_page: '100',
   }));
 }

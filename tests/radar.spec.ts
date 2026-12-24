@@ -79,5 +79,7 @@ test('GitHub is asked for active repositories of the last 90 and 14 days', async
   await expect(page.locator('#git-list')).toContainText('octo/demo');
 
   const day = (ago: number) => new Date(Date.now() - ago * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  expect(queries).toEqual([90, 14].map(days => `created:>${day(days)} pushed:>${day(7)} stars:>=100`));
+  // GitHub compares whole days, so the query includes the boundary day and the
+  // rules cut to the exact hour.
+  expect(queries).toEqual([90, 14].map(days => `created:>=${day(days)} pushed:>=${day(7)} stars:>=100`));
 });
