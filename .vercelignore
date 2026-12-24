@@ -1,0 +1,9 @@
+# The site is static: keep the test tooling out of the deployment, so Vercel
+# does not see package.json and does not install anything.
+.github
+docs
+tests
+package.json
+package-lock.json
+playwright.config.ts
+tsconfig.json
