@@ -51,7 +51,9 @@ A missing description is not a reason to drop a repository: some large official 
 - **A finished release drops out** after 7 days without a push, however popular it is.
 - **Topic matching is by shared words.** Two stories about the same event in different words both get through, and two different stories can be merged.
 - **The company cap does not judge content.** It limits one company to 2 stories, but those 2 can still be about a controversy.
+- **Topic filters are loose keyword matches** on the name, description and tags. A project tagged with an AI tool shows under AI even if AI is not its subject.
 - **Small topics can show fewer than 10** repositories.
+- **"New" means "not shown on your previous visit"**, not "recently created". An older item that moves into view after you hide something or pick a topic is marked too.
 - The rules were chosen and tuned on one day of data (24 December 2026).
 
 ## Run it locally

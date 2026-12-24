@@ -23,7 +23,7 @@ const Ranking = (() => {
   const PENALTY = 0.25;
   const FEW_FORKS = 0.02;
 
-  const PIRACY = /\b(?:permasign\w*|fairplay|delisted (?:ios )?apps?|drm (?:bypass\w*|remov\w*|crack\w*|strip\w*)|(?:bypass\w*|remov(?:e|es|er|ing)|crack\w*|strip\w*) drm|piracy|pirat(?:ed|ing)|warez|keygen|license bypass|activator|cracked (?:apk|app|software|version)|anna['’]?s archive|sci hub|z library|libgen)\b|破解版/;
+  const PIRACY = /\b(?:permasign\w*|fairplay|delisted (?:ios )?apps?|drm (?:bypass\w*|remov\w*|crack\w*|strip\w*)|(?:bypass\w*|remov(?:e|es|er|ing)|crack\w*|strip\w*) drm|piracy|pirat(?:ed|ing)|warez|license bypass|keygen (?:and|&) (?:activator|crack|patch)|(?:activator|crack|patch) (?:and|&) keygen|(?:license|serial) keygen|(?:windows|office|adobe|photoshop|idm|kms) (?:activator|keygen)|cracked (?:apk|app|software|version)|anna['’]?s archive|sci hub|z library|libgen)\b|破解版/;
   const SPAM = /\b(?:airdrop (?:claimer|farmer|farming|bot|hunter)|aimbot|wallhack|free (?:nitro|robux|v bucks)|ai (?:girlfriend|boyfriend|waifu)|waifu generator|futa|nudify|nudifier|deepnude|undress ai)\b/;
   const LIST = /\b(?:curated (?:list|collection)|awesome list|(?:list|collection) of (?:\w+ )?(?:prompts|links|resources|skills|papers)|prompts? (?:collection|library|list)|jailbreak prompts?)\b|破甲/;
   // Checked on the name only: "an awesome terminal" in a description is not a list.
@@ -130,7 +130,8 @@ const Ranking = (() => {
   const COMMON = new Set(('a an and are as at be by for from has have how if in is it its my no not of on or our show ask tell hn ' +
     'so that the their they this to up we what when where why will with you your now new one can could did does do just ' +
     'more than about after all any into out over own was get got ai llm llms model models ' +
-    'anthropic claude openai chatgpt gpt google gemini mistral deepseek meta microsoft').split(' '));
+    'anthropic claude openai chatgpt gpt google gemini mistral deepseek meta microsoft ' +
+    'open source code coding agent agents language them him her his he she company').split(' '));
 
   const hostOf = url => new URL(url).hostname.replace(/^www\./, '');
 
@@ -157,7 +158,7 @@ const Ranking = (() => {
 
   // Words and version numbers that hint at the subject.
   const subjectWords = title => new Set(
-    (title.toLowerCase().replace(/['’]s\b/g, '').match(/[a-z]+|\d+(?:\.\d+)?/g) ?? [])
+    (title.toLowerCase().replace(/[a-z]+n['’]t\b|['’]s\b/g, '').match(/[a-z]+|\d+(?:\.\d+)?/g) ?? [])
       .filter(word => (/\d/.test(word) || word.length > 1) && !COMMON.has(word)));
 
   // Same link or title, two shared words, or one company with a shared word or version.

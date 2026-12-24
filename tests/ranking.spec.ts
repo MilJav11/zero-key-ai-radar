@@ -63,6 +63,8 @@ for (const [kind, over] of [
   ['a tool that needs Node 18+', { description: 'Requires Node 18+' }],
   ['a content safety classifier', { description: 'NSFW image classifier for moderation' }],
   ['a solved research problem', { description: 'We cracked fast matrix multiplication' }],
+  ['a key generator for SSH', { description: 'A friendlier ssh-keygen' }],
+  ['a shell environment activator', { description: 'A virtualenv activator for fish' }],
 ] as const) {
   test(`stays: ${kind}`, () => {
     expect(R.dropReason(repo(over), NOW)).toBeNull();
@@ -167,6 +169,11 @@ for (const [kind, a, b] of [
   ['one shared word, no company', story('1', 'AI page one'), story('2', 'AI page two')],
   ['one company, different subjects', story('1', 'Claude pricing changes'), story('2', 'Anthropic opens an office')],
   ['two companies, same version number', story('1', 'Mistral 5 released'), story('2', 'Claude 5 released today')],
+  ['both only open source', story('1', 'An open-source AI database'), story('2', 'Open source fonts made with AI')],
+  ['one product, only generic words', story('1', 'Claude Code pricing'), story('2', 'Claude Code outage')],
+  ['only agents and language', story('1', 'AI agents learn a language'), story('2', 'A language for coding agents')],
+  ['only a contraction', story('1', "Don't pay Claude rates"), story('2', "I hope Anthropic don't stop")],
+  ['only filler words', story('1', 'Claude shows them the company view'), story('2', 'Anthropic gives them a company discount')],
 ] as const) {
   test(`separate topics: ${kind}`, () => {
     expect(R.sameTopic(a, b)).toBe(false);
